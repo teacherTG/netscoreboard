@@ -611,7 +611,55 @@
             updatePlayerCount('A'); updatePlayerCount('B');
             updateCenterPassDisplay();
             updateWarningUI('A'); updateWarningUI('B');
+            initControlTextFit();
         };
+
+        // 중앙 컨트롤 버튼 글자를 버튼 박스에 꽉 차도록 자동 조절
+        function fitControlButtons() {
+            const panel = document.querySelector('.controls-panel');
+            if (!panel) return;
+            const isFull = !!document.fullscreenElement;
+            const active = isFull || window.innerWidth >= 768;
+            panel.querySelectorAll('button').forEach(btn => {
+                let span = btn.querySelector(':scope > .fit-text');
+                if (!span) {
+                    span = document.createElement('span');
+                    span.className = 'fit-text';
+                    span.style.whiteSpace = 'nowrap';
+                    span.style.display = 'inline-block';
+                    span.style.lineHeight = '1.15';
+                    while (btn.firstChild) span.appendChild(btn.firstChild);
+                    btn.appendChild(span);
+                }
+                if (!active) { btn.style.removeProperty('font-size'); return; }
+                btn.style.setProperty('font-size', '8px', 'important');
+                const maxW = btn.clientWidth * 0.88;
+                const maxH = isFull ? btn.clientHeight * 0.8 : Infinity;
+                let lo = 8, hi = isFull ? 200 : 34;
+                while (hi - lo > 0.5) {
+                    const mid = (lo + hi) / 2;
+                    btn.style.setProperty('font-size', mid + 'px', 'important');
+                    if (span.offsetWidth <= maxW && span.offsetHeight <= maxH) lo = mid; else hi = mid;
+                }
+                btn.style.setProperty('font-size', lo + 'px', 'important');
+            });
+        }
+
+        function initControlTextFit() {
+            const panel = document.querySelector('.controls-panel');
+            if (!panel) return;
+            let scheduled = false;
+            const schedule = () => {
+                if (scheduled) return;
+                scheduled = true;
+                requestAnimationFrame(() => { scheduled = false; fitControlButtons(); });
+            };
+            new MutationObserver(schedule).observe(panel, { childList: true, subtree: true, characterData: true });
+            window.addEventListener('resize', schedule);
+            document.addEventListener('fullscreenchange', schedule);
+            if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
+            schedule();
+        }
 
         function toggleFullScreen() {
             if (!document.fullscreenElement) {
